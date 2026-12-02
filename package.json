@@ -1,0 +1,12 @@
+{
+  "name": "cuaderno-qfb",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/vendor.js"
+  },
+  "dependencies": {
+    "three": "0.128.0",
+    "pdfjs-dist": "2.16.105"
+  }
+}
