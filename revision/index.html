@@ -86,12 +86,18 @@ const buttons=i=>{
   }
   return h+`<p class="mute" style="margin-top:14px">${i<50?'¿La pregunta y su respuesta están bien?':'¿La tabla está bien?'}</p><div class="two" style="margin-top:6px"><button data-i="${i}" data-s="ok" aria-pressed="${v==='ok'}" class="${v==='ok'?'g':''}">Está bien</button><button data-i="${i}" data-s="no" aria-pressed="${v==='no'}" class="${v==='no'?'r':''}">Tiene error</button></div>`;
 };
+// Repaso final: vive dentro de #list, así que se borra al bloquearse la página.
+function misses(){
+  const d=D.q.map((q,i)=>i).filter(i=>L.n[i]?.p),m=d.filter(i=>L.n[i].p!==D.key[i]),t=(i,l)=>`${l}) ${D.q[i][1]['ABCD'.indexOf(l)]}`;
+  $('ne').textContent=`Mis errores (${m.length})`;
+  $('miss').innerHTML=`<p class="mute" style="margin-bottom:14px">${!d.length?'Aquí verás las preguntas que falles y por qué.':m.length?`Fallaste ${m.length} de ${d.length} contestadas.`:`Sin errores en ${d.length} contestadas.`}</p>`+m.map(i=>`<div class="item"><h3>${i+1}. ${D.q[i][0]}</h3><p style="color:var(--no);margin-top:10px">× Tu respuesta: ${t(i,L.n[i].p)}</p><p style="color:var(--ok);font-weight:600;margin-top:4px">✓ Correcta: ${t(i,D.key[i])}</p><p style="margin-top:10px"><b>Por qué:</b> ${D.q[i][2]}</p></div>`).join('');
+}
 const item=(i,h)=>`<div class="item">${h}<div id="s${i}">${buttons(i)}</div><textarea id="n${i}" data-n="${i}" aria-label="Observación de ${name(i)}" placeholder="¿Qué está mal o qué cambiarías?" ${L.n[i]?.s==='no'||L.n[i]?.t?'':'hidden'}></textarea></div>`;
 async function work(){
   D=JSON.parse(new TextDecoder().decode(await open(await aes(b64(L.on.k)),P.body)));
-  $('nav').innerHTML=D.blocks.map((b,k)=>`<a href="#t${k}">${b.split(/[,]/)[0]}</a>`).join('')+'<a href="#t5">Repaso</a><a href="#out">Enviar</a>';
+  $('nav').innerHTML=D.blocks.map((b,k)=>`<a href="#t${k}">${b.split(/[,]/)[0]}</a>`).join('')+'<a href="#t5">Tablas</a><a href="#t6" id="ne">Mis errores</a><a href="#out">Enviar</a>';
   $('list').innerHTML=D.blocks.map((b,k)=>`<h2 id="t${k}">${b}</h2>`+D.q.slice(k*10,k*10+10).map((q,j)=>{const i=k*10+j;return item(i,`<h3>${i+1}. ${q[0]}</h3>`)}).join('')).join('')
-    +'<h2 id="t5">Repaso rápido</h2>'+D.notes.map((n,k)=>item(50+k,`<h3>${n[0]}</h3><table>${n[1].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`)).join('');
+    +'<h2 id="t5">Tablas de repaso</h2>'+D.notes.map((n,k)=>item(50+k,`<h3>${n[0]}</h3><table>${n[1].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`)).join('')+'<h2 id="t6">Repaso de tus errores</h2><div id="miss"></div>';misses();
   for(const t of document.querySelectorAll('[data-n]'))t.value=L.n[t.dataset.n]?.t||'';
   $('gate').hidden=true;$('work').hidden=$('out').hidden=$('end').hidden=false;report();tick();
 }
@@ -109,7 +115,7 @@ $('f').onsubmit=async e=>{
   }catch(x){$('msg').textContent='No se pudo abrir en este navegador. Prueba con Chrome o Safari actualizado.'}
   $('enter').disabled=false;$('enter').textContent='Entrar y empezar los 20 minutos';
 };
-$('list').onclick=e=>{const o=e.target.closest('[data-p]');if(o){const i=o.dataset.i,n=L.n[i]||={};if(n.p)return;n.p=o.dataset.p;n.k=D.key[i];save();report();$('s'+i).innerHTML=buttons(+i);$('w'+i).focus({preventScroll:true});return}const b=e.target.closest('[data-s]');if(!b)return;const i=b.dataset.i,n=L.n[i]||={};n.s=n.s===b.dataset.s?'':b.dataset.s;$('s'+i).innerHTML=buttons(+i);$('n'+i).hidden=n.s!=='no'&&!n.t;save();report();$('s'+i).querySelector(`[data-s=${b.dataset.s}]`).focus({preventScroll:true})};
+$('list').onclick=e=>{const o=e.target.closest('[data-p]');if(o){const i=o.dataset.i,n=L.n[i]||={};if(n.p)return;n.p=o.dataset.p;n.k=D.key[i];save();report();misses();$('s'+i).innerHTML=buttons(+i);$('w'+i).focus({preventScroll:true});return}const b=e.target.closest('[data-s]');if(!b)return;const i=b.dataset.i,n=L.n[i]||={};n.s=n.s===b.dataset.s?'':b.dataset.s;$('s'+i).innerHTML=buttons(+i);$('n'+i).hidden=n.s!=='no'&&!n.t;save();report();$('s'+i).querySelector(`[data-s=${b.dataset.s}]`).focus({preventScroll:true})};
 $('list').oninput=e=>{const i=e.target.dataset.n;if(i===undefined)return;(L.n[i]||={}).t=e.target.value;save();report()};
 $('nav').onclick=e=>{const a=e.target.closest('a');if(a){e.preventDefault();document.querySelector(a.getAttribute('href')).scrollIntoView()}};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('txt').value);$('copy').textContent='Copiado'}catch(e){$('txt').select();$('copy').textContent='Selecciona el texto y cópialo'}setTimeout(()=>$('copy').textContent='Copiar observaciones',2500)};
