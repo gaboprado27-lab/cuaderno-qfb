@@ -21,7 +21,7 @@ input,textarea{width:100%;display:block}label{display:block;font-weight:600;marg
 #gate form button{width:100%;margin-top:18px}.req{border:2px solid var(--line);border-radius:14px;padding:16px;margin-top:18px}.req p:first-child{font-weight:600}.req #ask{margin-top:10px}#req{font-size:40px;font-weight:900;line-height:1.2}#msg{color:var(--no);font-weight:600;margin-top:12px}
 .bar{position:sticky;top:0;z-index:2;padding-block:12px}.top{display:flex;justify-content:space-between;align-items:center;font-weight:600}#clock{font-size:26px;font-weight:900;font-variant-numeric:tabular-nums}
 .scroll{display:flex;gap:18px;overflow-x:auto;margin-top:6px}.scroll a{flex:none;color:#191710;font-weight:600;padding:8px 0;min-height:44px}
-.item{border-top:1px solid var(--line);padding:20px 0}.item ul{list-style:none;padding:0;margin:12px 0}.item li{padding:6px 12px;border-radius:10px}.item li.ok{background:var(--okbg);font-weight:600}
+.item{border-top:1px solid var(--line);padding:20px 0}.item ul{list-style:none;padding:0;margin:12px 0}.item li{margin-top:8px}.item li button{width:100%;text-align:left;font-weight:400}.item li button:disabled{opacity:1;cursor:default;color:var(--ink)}.item li .ok{border-color:var(--ok);background:var(--okbg);font-weight:600}.item li .no{border-color:var(--no);background:var(--nobg)}
 .two{display:flex;gap:10px;margin-top:14px}.two button{flex:1}.two .g{border-color:var(--ok);background:var(--okbg)}.two .r{border-color:var(--no);background:var(--nobg)}.item textarea{margin-top:10px;min-height:84px}
 table{width:100%;border-collapse:collapse;margin-top:10px}td{padding:8px 10px 8px 0;border-top:1px solid var(--line);vertical-align:top;width:50%}
 #out textarea{min-height:180px;margin:12px 0}
@@ -30,7 +30,7 @@ table{width:100%;border-collapse:collapse;margin-top:10px}td{padding:8px 10px 8p
 </head>
 <body>
 <main id="gate">
-<section class="band y"><div class="in"><h1 id="gt">Ayúdanos a revisar 50 preguntas de Farmacología</h1><p id="gp" style="margin-top:12px">Tienes 20 minutos desde que entras. Marca cada pregunta como correcta o con error y, al final, envía tus observaciones.</p></div></section>
+<section class="band y"><div class="in"><h1 id="gt">Ayúdanos a revisar 50 preguntas de Farmacología</h1><p id="gp" style="margin-top:12px">Tienes 20 minutos desde que entras. Contesta cada pregunta; después verás la respuesta y podrás decirnos si está bien o tiene un error.</p></div></section>
 <section class="band"><div class="in"><form id="f"><label for="who" style="margin-top:0">Tu nombre</label><input id="who" autocomplete="off" maxlength="60"><div class="req"><p>1. Manda este número a quien te compartió la página</p><div id="req"></div><button type="button" id="ask">Copiar solicitud</button><p class="mute" style="font-size:14px;margin-top:10px">No cierres esta página mientras esperas tu código: solo sirve con este número y en este teléfono.</p></div><label for="code">2. Escribe el código que te respondan</label><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX"><p id="msg" role="alert"></p><button class="main" id="enter">Entrar y empezar los 20 minutos</button></form></div></section>
 </main>
 <main id="work" hidden>
@@ -64,9 +64,10 @@ async function unlock(code){
 }
 const name=i=>i<50?`Pregunta ${i+1}`:D?D.notes[i-50][0]:['Fórmulas','Terminaciones que ayudan','Antídotos clásicos'][i-50];
 function report(){
-  const a=Object.entries(L.n).map(([i,v])=>[+i,v]).sort((x,y)=>x[0]-y[0]),bad=a.filter(x=>x[1].s==='no'||x[1].t);
-  $('txt').value=`Revisión de Farmacología${L.who?' de '+L.who:''}\nRevisadas: ${a.filter(x=>x[1].s).length} de 53\n`+(bad.length?bad.map(([i,v])=>`\n${name(i)}: ${v.s==='no'?'tiene error':'correcta'}${v.t?'. '+v.t:''}`).join(''):'\nSin errores encontrados.');
-  $('count').textContent=`${a.filter(x=>x[1].s).length} de 53 revisadas`;
+  const a=Object.entries(L.n).map(([i,v])=>[+i,v]).filter(x=>x[1].p||x[1].s||x[1].t).sort((x,y)=>x[0]-y[0]);
+  const dif=v=>v.p&&v.p!==v.k,bad=a.filter(x=>x[1].s==='no'||x[1].t||dif(x[1])),q=a.filter(x=>x[1].p);
+  $('txt').value=`Revisión de Farmacología${L.who?' de '+L.who:''}\nPreguntas contestadas: ${q.length} de 50\nCoinciden con la respuesta marcada: ${q.filter(x=>!dif(x[1])).length}\n`+(bad.length?bad.map(([i,v])=>`\n${name(i)}: ${[dif(v)?`contestó ${v.p}, la marcada es ${v.k}`:'',v.s==='no'?'tiene error':v.s==='ok'?'está bien':'',v.t||''].filter(Boolean).join('. ')}`).join(''):'\nSin errores encontrados.');
+  $('count').textContent=`${q.length} de 50 contestadas`;
 }
 function lock(why){
   L.on=null;D=null;save();$('list').textContent='';$('nav').textContent='';
@@ -74,12 +75,22 @@ function lock(why){
   if(why){$('gt').textContent=why;$('gp').textContent='La página está bloqueada. Para entrar otra vez manda tu nuevo número de solicitud.'}
   $('out').hidden=!Object.keys(L.n).length;report();scrollTo(0,0);
 }
-const buttons=i=>{const s=L.n[i]?.s;return `<div class="two"><button data-i="${i}" data-s="ok" aria-pressed="${s==='ok'}" class="${s==='ok'?'g':''}">Correcta</button><button data-i="${i}" data-s="no" aria-pressed="${s==='no'}" class="${s==='no'?'r':''}">Tiene error</button></div>`};
+// La respuesta y la explicación solo se escriben en la página después de contestar.
+const buttons=i=>{
+  const n=L.n[i]||{},v=n.s;let h='';
+  if(i<50){
+    const q=D.q[i],g=D.key[i],p=n.p;
+    h=`<ul>${q[1].map((o,x)=>{const l='ABCD'[x];return `<li><button data-i="${i}" data-p="${l}" ${p?'disabled':''} class="${!p?'':l===g?'ok':l===p?'no':''}">${!p?'':l===g?'✓ ':l===p?'× ':''}${l}) ${o}</button></li>`}).join('')}</ul>`;
+    if(!p)return h;
+    h+=`<p tabindex="-1" id="w${i}" style="outline:0"><b>${p===g?'¡Correcto!':'La respuesta marcada como correcta es '+g+'.'}</b> ${q[2]}</p>`;
+  }
+  return h+`<p class="mute" style="margin-top:14px">${i<50?'¿La pregunta y su respuesta están bien?':'¿La tabla está bien?'}</p><div class="two" style="margin-top:6px"><button data-i="${i}" data-s="ok" aria-pressed="${v==='ok'}" class="${v==='ok'?'g':''}">Está bien</button><button data-i="${i}" data-s="no" aria-pressed="${v==='no'}" class="${v==='no'?'r':''}">Tiene error</button></div>`;
+};
 const item=(i,h)=>`<div class="item">${h}<div id="s${i}">${buttons(i)}</div><textarea id="n${i}" data-n="${i}" aria-label="Observación de ${name(i)}" placeholder="¿Qué está mal o qué cambiarías?" ${L.n[i]?.s==='no'||L.n[i]?.t?'':'hidden'}></textarea></div>`;
 async function work(){
   D=JSON.parse(new TextDecoder().decode(await open(await aes(b64(L.on.k)),P.body)));
   $('nav').innerHTML=D.blocks.map((b,k)=>`<a href="#t${k}">${b.split(/[,]/)[0]}</a>`).join('')+'<a href="#t5">Repaso</a><a href="#out">Enviar</a>';
-  $('list').innerHTML=D.blocks.map((b,k)=>`<h2 id="t${k}">${b}</h2>`+D.q.slice(k*10,k*10+10).map((q,j)=>{const i=k*10+j,g=D.key.charCodeAt(i)-65;return item(i,`<h3>${i+1}. ${q[0]}</h3><ul>${q[1].map((o,x)=>`<li class="${x===g?'ok':''}">${x===g?'✓ ':''}${'ABCD'[x]}) ${o}</li>`).join('')}</ul><p>${q[2]}</p>`)}).join('')).join('')
+  $('list').innerHTML=D.blocks.map((b,k)=>`<h2 id="t${k}">${b}</h2>`+D.q.slice(k*10,k*10+10).map((q,j)=>{const i=k*10+j;return item(i,`<h3>${i+1}. ${q[0]}</h3>`)}).join('')).join('')
     +'<h2 id="t5">Repaso rápido</h2>'+D.notes.map((n,k)=>item(50+k,`<h3>${n[0]}</h3><table>${n[1].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`)).join('');
   for(const t of document.querySelectorAll('[data-n]'))t.value=L.n[t.dataset.n]?.t||'';
   $('gate').hidden=true;$('work').hidden=$('out').hidden=$('end').hidden=false;report();tick();
@@ -98,7 +109,7 @@ $('f').onsubmit=async e=>{
   }catch(x){$('msg').textContent='No se pudo abrir en este navegador. Prueba con Chrome o Safari actualizado.'}
   $('enter').disabled=false;$('enter').textContent='Entrar y empezar los 20 minutos';
 };
-$('list').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;const i=b.dataset.i,n=L.n[i]||={};n.s=n.s===b.dataset.s?'':b.dataset.s;$('s'+i).innerHTML=buttons(i);$('n'+i).hidden=n.s!=='no'&&!n.t;save();report();$('s'+i).querySelector(`[data-s=${b.dataset.s}]`).focus({preventScroll:true})};
+$('list').onclick=e=>{const o=e.target.closest('[data-p]');if(o){const i=o.dataset.i,n=L.n[i]||={};if(n.p)return;n.p=o.dataset.p;n.k=D.key[i];save();report();$('s'+i).innerHTML=buttons(+i);$('w'+i).focus({preventScroll:true});return}const b=e.target.closest('[data-s]');if(!b)return;const i=b.dataset.i,n=L.n[i]||={};n.s=n.s===b.dataset.s?'':b.dataset.s;$('s'+i).innerHTML=buttons(+i);$('n'+i).hidden=n.s!=='no'&&!n.t;save();report();$('s'+i).querySelector(`[data-s=${b.dataset.s}]`).focus({preventScroll:true})};
 $('list').oninput=e=>{const i=e.target.dataset.n;if(i===undefined)return;(L.n[i]||={}).t=e.target.value;save();report()};
 $('nav').onclick=e=>{const a=e.target.closest('a');if(a){e.preventDefault();document.querySelector(a.getAttribute('href')).scrollIntoView()}};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('txt').value);$('copy').textContent='Copiado'}catch(e){$('txt').select();$('copy').textContent='Selecciona el texto y cópialo'}setTimeout(()=>$('copy').textContent='Copiar observaciones',2500)};
